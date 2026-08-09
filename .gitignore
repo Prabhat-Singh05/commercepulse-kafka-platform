@@ -1,1 +1,2 @@
-
+src/commercepulse/models/__pycache__/*
+tests/__pycache__/*
