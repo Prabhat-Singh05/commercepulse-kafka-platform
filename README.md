@@ -7,7 +7,7 @@ and checkout to orders, payments, inventory, shipping, and analytics. The goal i
 to build a system that demonstrates Kafka fundamentals, production tradeoffs,
 failure handling, observability, and delivery automation with measurable evidence.
 
-> **Current status:** Phase 1 — repository foundation  
+> **Current status:** Phase 1 — Kafka foundation  
 > **Working branch:** `real-time-ingestion-phase-1`
 
 ## The problem
@@ -81,6 +81,47 @@ flowchart LR
 
 Technologies are introduced only when the previous milestone works. The repository
 will not contain tools merely to make the architecture diagram look larger.
+
+## Local Kafka foundation
+
+The Phase 1 environment runs one Apache Kafka process with both the broker and
+controller KRaft roles. This is suitable for learning and local integration, but
+it is not fault tolerant and is not the Phase 2 production topology.
+
+Start Kafka and create the topic:
+
+```bash
+docker compose up -d
+```
+
+Publish simulated journeys:
+
+```bash
+uv run commercepulse-produce --count 1000
+```
+
+Inspect the topic metadata:
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh \
+  --bootstrap-server kafka:19092 \
+  --describe \
+  --topic commercepulse.events.v1
+```
+
+| Topic setting | Phase 1 value | Reason |
+|---|---:|---|
+| Topic | `commercepulse.events.v1` | One ordered stream for current behavioral events |
+| Partitions | 6 | Allows parallel consumption while remaining lightweight locally |
+| Message key | `session_id` | Keeps one shopper journey in one ordered partition |
+| Replication factor | 1 | Required by the single local broker; no fault tolerance |
+| Retention | 7 days | Supports local replay without unbounded disk growth |
+| Auto-creation | Disabled | Prevents misspelled topics with accidental defaults |
+
+The Python producer uses asynchronous batching, LZ4 compression, acknowledgements
+from all in-sync replicas, and idempotent production. It handles local queue
+backpressure and treats asynchronous delivery failures or an incomplete flush as
+command failures.
 
 ## Data strategy
 
